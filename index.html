@@ -1,0 +1,1052 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Merry Christmas!</title>
+<style>
+  :root {
+    color-scheme: dark;
+    accent-color: #c18da9;
+    --snow-height: clamp(40px, 10vh, 90px);
+  }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    box-sizing: border-box;
+    padding: 12px 12px calc(12px + var(--snow-height));
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    grid-template-columns: minmax(0, 1fr);
+    background: #19151d;
+    color: #d9ccd5;
+    font: 16px/1.4 system-ui, sans-serif;
+  }
+
+  /* We size the bouquet off the screen height too, so she never has to scroll to see all of it */
+  #bouquet {
+    width: min(100%, 960px, (100vh - 90px - var(--snow-height)) * 0.9);
+    aspect-ratio: 9 / 10;
+  }
+
+  /* We keep the turn bar hidden until the mouse is over it (or it is being used) */
+  .controls {
+    width: min(100%, 480px);
+    padding: 14px 0;
+    transition: visibility 0s 3.1s;
+  }
+  #turn-bar {
+    display: block;
+    width: 100%;
+    height: 32px;
+    margin: 0;
+    cursor: grab;
+    touch-action: none;
+    opacity: 0;
+    transition: opacity 0.5s;
+  }
+  .controls:hover #turn-bar, #turn-bar.dragging, #turn-bar:focus-visible { opacity: 1; }
+
+  /* Phones can't hover, so we just leave the bar a little see-through there */
+  @media (hover: none) {
+    #turn-bar { opacity: 0.4; }
+  }
+
+  /* The snowflakes go behind everything. The snowbank goes in front, so the present can drop down behind it */
+  #snowflakes, #snowbank {
+    position: fixed;
+    left: 0;
+    bottom: 0;
+    width: 100%;
+    pointer-events: none;
+  }
+  #snowflakes { height: 100%; z-index: -1; }
+  #snowbank { height: var(--snow-height); z-index: 2; }
+
+  /* The gift page sits on top of the bouquet page.
+     When she clicks the present, all we do is take the "unopened" class off the body. The CSS handles the rest */
+  #gift {
+    position: fixed;
+    inset: 0;
+    padding-bottom: var(--snow-height);
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    text-align: center;
+    z-index: 1;
+    overflow: hidden;
+    transition: opacity 0.6s 1.7s, visibility 0s 2.3s;
+  }
+  #gift h1 {
+    margin: 0;
+    font: italic clamp(34px, 8vmin, 60px)/1.2 Georgia, serif;
+    color: #fff5ed;
+  }
+  #gift p { margin: 6px 0 0; font-size: 20px; }
+  #gift h1, #gift p { transition: opacity 0.3s; }
+
+  #present {
+    margin: 44px 0 10px;
+    padding: 8px 16px;
+    border: 0;
+    border-radius: 12px;
+    background: none;
+    color: #c56a92;
+    cursor: pointer;
+    transform-origin: bottom;
+    transition: translate 1.6s 0.7s cubic-bezier(0.5, 0, 0.6, 1);
+    animation: rattle 2.8s infinite;
+  }
+  #present:focus-visible { outline: 2px solid #e5b8cb; }
+  #present pre {
+    margin: 0;
+    text-align: left;
+    font: bold clamp(9px, min(4.4vw, 2.5vh), 22px)/1.1 Consolas, Menlo, "DejaVu Sans Mono", monospace;
+  }
+  #present b { color: #ecded4; }
+
+  /* We give the box a solid background so we can't see the flowers through it before they come out */
+  #box { background: #19151d; }
+  #lid { transform-origin: 100% 100%; }
+
+  /* Before she opens it */
+  .unopened #lid { animation: lid-rattle 2.8s infinite; }
+  .unopened #bouquet, .unopened .controls { opacity: 0; visibility: hidden; }
+
+  /* After she opens it: the lid swings open, the text fades, the present drops and the flowers come out */
+  body:not(.unopened) #gift { opacity: 0; visibility: hidden; }
+  body:not(.unopened) :is(h1, p) { opacity: 0; }
+  body:not(.unopened) #present { animation: none; translate: 0 75vh; }
+  body:not(.unopened) #lid { animation: lid-open 0.8s cubic-bezier(0.4, 0, 0.2, 1) both; }
+  body:not(.unopened) #bouquet { animation: flowers-out 3s 0.7s both; }
+
+  @keyframes lid-open {
+    from { transform: none; }
+    to { transform: rotate(80deg); }
+  }
+
+  /* The flowers start tiny inside the box, move up to the middle, and then grow to full size.
+     --box-distance is how far down the box is. We work that out when she clicks */
+  @keyframes flowers-out {
+    0%   { transform: translateY(var(--box-distance)) scale(0.16); animation-timing-function: cubic-bezier(0.4, 0, 0.3, 1); }
+    50%  { transform: scale(0.42); animation-timing-function: cubic-bezier(0.5, 0, 0.2, 1); }
+    100% { transform: none; }
+  }
+
+  /* We shake the present for a bit, then let it rest. The lid moves at slightly different times so it feels loose */
+  @keyframes rattle {
+    0%, 46%, 100% { transform: none; }
+    4%  { transform: translateX(-1.4px) rotate(-0.7deg); }
+    8%  { transform: translateX(2.1px) rotate(1deg); }
+    12% { transform: translateX(-3.5px) rotate(-1.8deg); }
+    16% { transform: translateX(3.5px) rotate(2.1deg); }
+    20% { transform: translateX(-4.2px) rotate(-2.1deg); }
+    24% { transform: translateX(3.5px) rotate(2.1deg); }
+    28% { transform: translateX(-3.5px) rotate(-1.8deg); }
+    32% { transform: translateX(2.8px) rotate(1.4deg); }
+    37% { transform: translateX(-1.4px) rotate(-0.7deg); }
+    42% { transform: translateX(0.7px) rotate(0.3deg); }
+  }
+  @keyframes lid-rattle {
+    0%, 8%, 18%, 26%, 34%, 42%, 100% { transform: none; }
+    13% { transform: translateY(-4.2px) rotate(1.4deg); }
+    22% { transform: translateY(-7px) rotate(-2.1deg); }
+    30% { transform: translateY(-4.9px) rotate(1.4deg); }
+    38% { transform: translateY(-2.1px) rotate(-0.7deg); }
+  }
+
+  /* Some people have animations turned off on their device. For them we skip the movement and just fade */
+  @media (prefers-reduced-motion: reduce) {
+    #present, #lid, #bouquet { animation: none !important; transform: none !important; translate: none !important; }
+    #gift { transition: opacity 0.8s, visibility 0s 0.8s; }
+    #bouquet { transition: opacity 1.2s 0.4s; }
+    .controls { transition: none; }
+    #turn-bar { opacity: 1; }
+  }
+</style>
+</head>
+<body class="unopened">
+<canvas id="snowflakes" aria-hidden="true"></canvas>
+<canvas id="snowbank" aria-hidden="true"></canvas>
+
+<section id="gift">
+  <h1>Merry Christmas!</h1>
+  <button id="present" type="button" aria-label="Open your gift">
+<pre id="lid" aria-hidden="true">
+<b>       .-~~-.   .-~~-.
+      (  **  \ /  **  )
+       '-.__.(@).__.-'</b>
++===========<b>[###]</b>===========+
+|%%%%%%%%%%%<b>[###]</b>%%%%%%%%%%%|
++===========<b>[###]</b>===========+</pre>
+<pre id="box" aria-hidden="true">
+ |::*:::::*:<b>[###]</b>:*:::::*::|
+ |:::::*::::<b>[###]</b>::::*:::::|
+ |::*:::::*:<b>[###]</b>:*:::::*::|
+ |:::::*::::<b>[###]</b>::::*:::::|
+ |::*:::::*:<b>[###]</b>:*:::::*::|
+ |:::::*::::<b>[###]</b>::::*:::::|
+ |::*:::::*:<b>[###]</b>:*:::::*::|
+ +==========<b>[###]</b>==========+</pre>
+  </button>
+  <p>Tap to open</p>
+</section>
+
+<canvas id="bouquet" role="img" aria-label="Bouquet of pink anthuriums, dark callas, pale blooms and violet flowers drawn in colored text characters"></canvas>
+<div class="controls">
+  <input id="turn-bar" type="range" min="0" max="360" step="1" value="0" aria-label="Turn the bouquet">
+</div>
+
+<script>
+// How this works:
+// We build a 3D bouquet out of lots of small triangles. To draw it, we turn the bouquet, then go through
+// a grid of text characters and figure out which flower we would see at each spot.
+
+const SECONDS_PER_TURN = 25;
+
+// Each style has 4 characters and 4 colors, going from dark to bright.
+// boost makes a style a little brighter. edgeShadow and edgeChar change how it looks where it touches another flower.
+const STYLES = {
+  pink:   { chars: '1234', colors: ['#79536f', '#9d6f8e', '#c18da9', '#e5b8cb'] },
+  plum:   { chars: '1234', colors: ['#693a66', '#85497c', '#a7669a', '#ca90bb'], boost: 0.05 },
+  calla:  { chars: 'oO@#', colors: ['#573853', '#75496e', '#97698e', '#bd91b4'], boost: 0.04 },
+  ruffle: { chars: '+*#%', colors: ['#98877f', '#c9b6aa', '#ecded4', '#fff5ed'], boost: 0.10 },
+  ruffleCore: { chars: ':oO*', colors: ['#796359', '#aa8b75', '#c9a991', '#e6cbb3'], boost: 0.04 },
+  blush:  { chars: '1234', colors: ['#8c766e', '#b6a198', '#d8c5b9', '#f3e4d7'], boost: 0.06 },
+  ivory:  { chars: 'o+*#', colors: ['#a49f95', '#d6d1c6', '#f4f1e7', '#fffdf7'], boost: 0.20, edgeShadow: 0.43, edgeChar: ':' },
+  cream:  { chars: 'o+*#', colors: ['#a09382', '#cec3b1', '#ede4d6', '#fff7eb'], boost: 0.19, edgeShadow: 0.43, edgeChar: ':' },
+  throat: { chars: 'oo@@', colors: ['#766b5c', '#938574', '#b7a894', '#d5c8b3'] },
+  mauve:  { chars: '1234', colors: ['#6c5b56', '#8e7a75', '#ad9692', '#c6b0a9'], boost: 0.02 },
+  rose:   { chars: 'o*#@', colors: ['#8a3d61', '#b65a82', '#db84a7', '#f2b4cb'] },
+  violet: { chars: '+x*#', colors: ['#594378', '#7b5caa', '#a584d1', '#cfade9'], boost: 0.08 },
+  lilac:  { chars: '1234', colors: ['#6f5c8c', '#8d78aa', '#ab95c8', '#cbb8e2'] },
+  leaf:   { chars: ':+*%', colors: ['#2f3826', '#3e492e', '#525d38', '#6c7648'], boost: -0.08 },
+  bud:    { chars: 'oo88', colors: ['#5c6238', '#767c48', '#8f955a', '#a8ad70'] },
+  noir:   { chars: '@@%%', colors: ['#573752', '#674463', '#7a5276', '#90678c'] },
+  spike:  { chars: '@@oo', colors: ['#6b2a60', '#6b2a60', '#94417f', '#94417f'] },
+};
+
+// How bright a spot has to be before we move up to the next color
+const BRIGHTNESS_STEPS = [0.53, 0.70, 0.87];
+const STEM_COLORS = ['#8a8f55', '#6f7746', '#59633c'];
+
+// We darken a petal when something is in front of it. Without this the flowers all blend together.
+const OVERLAP_SHADOW = 0.17;
+const OVERLAP_DEPTH = 9;                // how far in front the other petal has to be
+const FLOWER_EDGE_SHADOW = 0.36;        // same idea, but for where two different flowers touch
+
+// Where the light comes from: right, up, and toward us. It stays put while the bouquet turns.
+const LIGHT = makeLengthOne([0.5, 0.35, 0.8]);
+
+// Where every flower goes. We measured these from the photo, so 1 unit = 1 pixel in the photo.
+// [0, 0, 0] is where the stems come together. x is right, y is up, z is toward us.
+//   at:   the middle of the flower (or the bottom of it, for anthuriums and callas)
+//   size: how big it is
+//   tilt: [up, right, roll] in degrees
+//   stem: only for stems that need to follow a certain path. false means no stem
+const FLOWERS = [
+  { name: 'tall dark curl',         shape: 'calla',     at: [228, 850, -10],   size: 305, tilt: [18, 0, 14], mirror: true },
+  { name: 'right dark curl',        shape: 'calla',     at: [238, 388, 100],   size: 211, tilt: [32, 0, 62] },
+  { name: 'low right dark curl',    shape: 'calla',     at: [212, 290, 0],     size: 253, tilt: [-20, -7, 85] },
+
+  { name: 'right anthurium',        shape: 'anthurium', at: [215, 495, 60],    size: 0.32, tilt: [0, 0, 0] },
+  { name: 'left anthurium',         shape: 'anthurium', at: [-195, 525, 50],   size: 0.31, tilt: [0, 0, 6], mirror: true, spikeRoll: 34 },
+
+  { name: 'big ruffled blush',      shape: 'dahlia',    style: 'ruffle', at: [100, 405, 170], size: 150, tilt: [8, 5, 0] },
+  { name: 'left blush',             shape: 'peony',     style: 'mauve', at: [-209, 233, 64],  size: 97,  tilt: [0, -35, 0] },
+  { name: 'low right blush',        shape: 'peony',     style: 'blush', at: [255, 98, 105],   size: 112, tilt: [0, 25, 20] },
+  { name: 'blush behind ivory',     shape: 'peony',     style: 'mauve', at: [-48, 155, 54],   size: 87,  tilt: [0, 0, 0] },
+  { name: 'ivory upper left',       shape: 'orchid',    style: 'cream', at: [-145, 243, 208], size: 88,  tilt: [15, -15, -12] },
+  { name: 'ivory upper middle',     shape: 'orchid',    style: 'ivory', at: [38, 259, 235],   size: 99,  tilt: [19, -7, 27] },
+  { name: 'ivory lower left',       shape: 'orchid',    style: 'ivory', at: [-175, 91, 224],  size: 89,  tilt: [-12, -15, 32] },
+  { name: 'ivory lower middle',     shape: 'orchid',    style: 'cream', at: [-1, 59, 260],    size: 91,  tilt: [-12, 0, 4] },
+  { name: 'ivory lower right',      shape: 'orchid',    style: 'ivory', at: [176, 136, 224],  size: 94,  tilt: [-5, 20, 13] },
+
+  { name: 'high violet',            shape: 'violetCup', style: 'violet', at: [47, 867, 45],    size: 108, tilt: [24, -12, -13] },
+  { name: 'front left violet',      shape: 'violet',    style: 'violet', at: [-88, 357, 280],  size: 136, tilt: [4, -5, -29] },
+  { name: 'far left violet',        shape: 'violetCup', style: 'violet', at: [-293, 415, 155], size: 125, tilt: [-17, -10, -18] },
+  { name: 'far right violet',       shape: 'violetBell', style: 'violet', at: [435, 362, 174], size: 124, tilt: [-27, 46, -11],
+    stem: [[432, 374, 150], [405, 389, 150], [380, 391, 140], [345, 380, 130], [290, 356, 115], [250, 335, 90], [225, 305, 50]] },
+  { name: 'low right violet',       shape: 'violetBell', style: 'violet', at: [355, 205, 230], size: 130, tilt: [-125, -18, 23],
+    stem: [[345, 222, 220], [335, 232, 205], [312, 244, 180], [290, 260, 150], [265, 270, 120], [226, 245, 60]] },
+
+  { name: 'crooked bud, green',     shape: 'ball', style: 'bud',  at: [-132, 1032, 30],  size: 42, tilt: [0, 0, 12], stem: 'crooked' },
+  { name: 'crooked bud, plum top', shape: 'ball', style: 'plum', at: [-123, 1066, 30],  size: 36, tilt: [0, 0, 12], stem: false },
+  { name: 'dark accent, right',     shape: 'pompom', style: 'noir', at: [435, 770, -40],  size: 54, tilt: [0, 0, 0] },
+  { name: 'dark accent, left',      shape: 'pompom', style: 'noir', at: [-472, 629, 0],   size: 47, tilt: [0, 0, 0],
+    stem: [[-425, 602, 0], [-365, 570, -12], [-268, 507, -35], [-86, 345, -24]] },
+  { name: 'rose accent, far right', shape: 'pompom', style: 'rose', at: [532, 425, 10],   size: 60, tilt: [0, 0, 0],
+    stem: [[470, 425, 10], [440, 428, 10], [400, 412, 30], [350, 387, 40], [290, 366, 40], [250, 345, 30], [225, 310, 10]] },
+  { name: 'rose accent, middle',    shape: 'pompom', style: 'rose', at: [226, 232, 144],  size: 49, tilt: [0, 0, 0] },
+  { name: 'rose accent, low right', shape: 'pompom', style: 'rose', at: [448, 130, 60],   size: 52, tilt: [0, 0, 0],
+    stem: [[437, 185, 50], [433, 215, 40], [420, 245, 15], [380, 270, -20], [300, 295, -30], [215, 290, -30]] },
+  { name: 'lilac dots, top',        shape: 'ball', style: 'lilac', at: [-150, 850, 0],    size: 22, tilt: [0, 0, 0] },
+  { name: 'lilac dots, left',       shape: 'ball', style: 'lilac', at: [-188, 780, 10],   size: 22, tilt: [0, 0, 0], stem: false },
+  { name: 'lilac dots, right',      shape: 'ball', style: 'lilac', at: [-68, 782, 10],    size: 22, tilt: [0, 0, 0], stem: false },
+  { name: 'lilac dots, low',        shape: 'ball', style: 'lilac', at: [-285, 495, 90],   size: 24, tilt: [0, 0, 0], stem: false },
+];
+
+// Leaves go from their base to their tip
+const LEAVES = [
+  { name: 'tall middle',      from: [10, 480, 20],    to: [16, 852, -10],    width: 87, twist: 20 },
+  { name: 'middle right',     from: [60, 520, -20],   to: [146, 838, -60],   width: 105, twist: -20 },
+  { name: 'tall right',       from: [50, 470, 30],    to: [276, 850, 10],    width: 115, twist: 25 },
+  { name: 'behind right pink', from: [110, 500, -10], to: [355, 724, -60],   width: 95,  twist: 0 },
+  { name: 'big left',         from: [0, 440, 60],     to: [-160, 822, 50],   width: 145, twist: -20 },
+  { name: 'long left',        from: [-20, 480, 20],   to: [-245, 745, 0],    width: 105, twist: 10 },
+  { name: 'dark middle',      from: [-10, 480, -30],  to: [-12, 770, -50],   width: 125, twist: -10 },
+  { name: 'front middle',     from: [70, 430, 80],    to: [28, 760, 70],     width: 115, twist: 25 },
+  { name: 'front left',       from: [10, 320, 83],    to: [-150, 640, 85],   width: 110, twist: -15 },
+  { name: 'front fill',       from: [30, 330, 68],    to: [-20, 650, 68],    width: 118, twist: 15 },
+  { name: 'low left',         from: [-140, 430, 0],   to: [-365, 500, -20],  width: 90,  twist: 20 },
+  { name: 'back tall left',   from: [0, 380, -60],    to: [-200, 710, -190], width: 145, twist: -20 },
+  { name: 'back tall right',  from: [0, 380, -60],    to: [200, 690, -200],  width: 145, twist: 20 },
+  { name: 'back middle',      from: [0, 340, -80],    to: [10, 650, -260],   width: 155, twist: 0 },
+  { name: 'back low left',    from: [0, 180, -50],    to: [-220, 340, -210], width: 130, twist: -10 },
+  { name: 'back low right',   from: [0, 180, -50],    to: [210, 320, -220],  width: 130, twist: 10 },
+  { name: 'back low middle',  from: [0, 150, -60],    to: [-10, 330, -260],  width: 140, twist: 0 },
+];
+
+// The bud at the top has a really curvy stem, so we list out its path by hand
+const CROOKED_STEM = [[-150, 1000, 30], [-180, 975, 30], [-165, 958, 30], [-120, 950, 30], [-104, 905, 25],
+  [-75, 868, 20], [-20, 845, 10], [10, 815, 0], [10, 600, -10], [0, 300, -10]];
+
+// The stems get tied together in the middle, then spread back out at the bottom
+const TIE_RADIUS = 48;
+const TAIL_RADIUS = 105;
+const TAIL_LENGTH = 215;
+
+// The petals for each kind of flower. Each line is one ring of petals, starting from the outside.
+//   length, width: compared to the size of the flower, so 0.5 is half
+//   start:     how far from the center the petals begin
+//   lift:      how many degrees they tilt toward us
+//   depth:     how far forward the whole ring sits
+//   round:     1 is pointy, 0.5 is round
+//   cup:       how much the sides bend forward
+//   curl:      how much the tip bends forward (a minus number bends it back)
+//   sizes:     makes some petals bigger or smaller, so they don't all look the same
+//   sweep:     how much the petals lean to the side
+//   darkEdges: how much darker the sides of the petal are
+const PETALS = {
+  dahlia: [
+    { count: 12, length: 0.62, width: 0.46, start: 0.40, lift: -5, depth: -0.15, round: 0.75, cup: 0.3, curl: -0.15 },
+    { count: 11, length: 0.55, width: 0.40, start: 0.27, lift: 22, depth: 0.02,  round: 0.75, cup: 0.3, curl: -0.1 },
+    { count: 8,  length: 0.45, width: 0.34, start: 0.14, lift: 45, depth: 0.12,  round: 0.75, cup: 0.3, curl: 0 },
+    { count: 5,  length: 0.34, width: 0.26, start: 0.04, lift: 70, depth: 0.18,  round: 0.75, cup: 0.3, curl: 0.2 },
+  ],
+  peony: [
+    { count: 7, length: 0.75, width: 0.75, start: 0.25, lift: 5,  depth: -0.1, round: 0.5, cup: 0.3, curl: 0.1 },
+    { count: 5, length: 0.60, width: 0.70, start: 0.18, lift: 40, depth: 0.05, round: 0.5, cup: 0.4, curl: 0.3 },
+    { count: 3, length: 0.50, width: 0.55, start: 0.05, lift: 65, depth: 0.15, round: 0.5, cup: 0.4, curl: 0.4 },
+  ],
+  orchid: [
+    { count: 5, length: 0.92, width: 0.83, start: 0.10, lift: 9, depth: 0, round: 0.35, cup: -0.27, curl: -0.24,
+      sizes: [0.94, 1.04, 0.87, 1.10, 1.01], sweep: 0.06, darkEdges: 0.18 },
+  ],
+  violet: [
+    { count: 4, length: 1.0, width: 0.46, start: 0.035, lift: 10, depth: 0, round: 0.92, cup: -0.34, curl: -0.12,
+      sizes: [1, 0.97, 1.08, 0.79], sweep: 0.13, darkEdges: 0.20 },
+  ],
+  violetCup: [
+    { count: 5, length: 0.98, width: 0.39, start: 0.035, lift: 22, depth: 0, round: 0.95, cup: -0.34, curl: -0.30,
+      sizes: [0.76, 1.05, 0.91, 1.13, 0.98], sweep: 0.10, darkEdges: 0.18 },
+  ],
+  violetBell: [   // we keep these petals close together so it looks like it is hanging
+    { count: 5, length: 0.98, width: 0.42, start: 0.035, lift: 48, depth: 0, round: 0.95, cup: -0.34, curl: -0.25,
+      sizes: [0.9, 1.05, 0.91, 1.1, 0.98], sweep: 0.08, darkEdges: 0.18 },
+  ],
+};
+
+// The little circle in the middle of a flower: [style, size]
+const FLOWER_CENTERS = {
+  dahlia: ['ruffleCore', 0.13], orchid: ['throat', 0.19], violet: ['noir', 0.13], violetCup: ['noir', 0.12], violetBell: ['noir', 0.12],
+};
+
+// The outline of the big pink anthurium petal, from bottom to top. We traced this from the photo.
+// For each height (y) we have the left edge, the crease down the middle, and the right edge.
+const PETAL_OUTLINE = [
+  //  y   left crease right
+  [-130,  180,  195,  215],
+  [ -92,  105,  150,  300],
+  [ -55,   45,   75,  385],
+  [   0,  -15,   10,  440],
+  [  50,  -70,   48,  470],
+  [ 100, -118,   90,  500],
+  [ 175, -145,  155,  540],
+  [ 285, -112,  245,  585],
+  [ 435,   25,  365,  648],
+  [ 565,  195,  475,  675],
+  [ 680,  385,  568,  670],
+  [ 740,  545,  622,  668],
+  [ 795,  655,  675,  694],
+  [ 865,  722,  723,  724],
+];
+
+// These bend that petal so it isn't flat
+const LEAN = 330;                       // how far the tip leans back
+const CURL = 1500;                      // how much the very tip curls forward again
+const CURL_START = 0.8;                 // where that curl starts (0 is the bottom, 1 is the tip)
+const FOLD = { slope: 0.3, softness: 70, curve: 0.0014 };  // how much the sides fold back from the crease
+
+// The spike that sticks out of the anthurium
+const SPIKE_BASE = [32, 34, 34];
+const SPIKE_TIP = [335, 298, 165];
+const SPIKE_RADIUS = [56, 40];          // at the base, at the tip
+
+// How many characters we draw. Phones get fewer so the text isn't too tiny.
+const DESKTOP_GRID = { cols: 96, rows: 64 };
+const PHONE_GRID = { cols: 78, rows: 52 };
+const VIEW_HEIGHT = 1440;               // how much of the bouquet fits in the picture, top to bottom
+const VIEW_TOP = 1195;                  // the y value at the very top of the picture
+
+// Small math helpers
+
+// Keeps an arrow pointing the same way, but makes it 1 long
+function makeLengthOne(arrow) {
+  const length = Math.hypot(...arrow) || 1;
+  return arrow.map(value => value / length);
+}
+
+function subtract(a, b) {
+  return [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+}
+
+// Takes two arrows and gives us a third one that sticks straight out from both of them.
+// We use this to find out which way a triangle is facing.
+function crossProduct(a, b) {
+  return [a[1]*b[2] - a[2]*b[1], a[2]*b[0] - a[0]*b[2], a[0]*b[1] - a[1]*b[0]];
+}
+
+const TO_RADIANS = Math.PI / 180;
+
+function turn(a, b, degrees) {
+  const cos = Math.cos(degrees * TO_RADIANS);
+  const sin = Math.sin(degrees * TO_RADIANS);
+  return [a * cos + b * sin, b * cos - a * sin];
+}
+
+// Every petal, leaf and spike gets made here. We lay out a sheet of points, then connect them with triangles.
+//   pointAt: tells us where each point goes
+//   shade:   lets us make some parts darker, like the inside of a flower
+//   thin:    true for flat things like petals and leaves
+const SHAPES = [];
+function makeShape(style, stepsAlong, stepsAcross, pointAt, { shade = () => 1, thin = false, mirror = false, flowerName = null } = {}) {
+  const points = [];
+  const triangles = [];
+  const pointsPerRow = stepsAcross + 1;
+  for (let along = 0; along <= stepsAlong; along++) {
+    for (let across = 0; across <= stepsAcross; across++) {
+      points.push(pointAt(along / stepsAlong, across / stepsAcross));
+    }
+  }
+
+  // Every 4 points make a square, and we split each square into 2 triangles
+  for (let along = 0; along < stepsAlong; along++) {
+    for (let across = 0; across < stepsAcross; across++) {
+      const a = along * pointsPerRow + across;
+      const b = a + 1;
+      const c = a + pointsPerRow;
+      const d = c + 1;
+      triangles.push([a, b, d], [a, d, c]);
+    }
+  }
+
+  // Next, we want an arrow at every point that shows which way the surface is facing. We need this for the light.
+  // We add up the arrows of all the triangles touching a point, so the light looks smooth instead of blocky.
+  const arrows = points.map(() => [0, 0, 0]);
+  for (const triangle of triangles) {
+    const [a, b, c] = triangle.map(index => points[index]);
+    const triangleArrow = crossProduct(subtract(b, a), subtract(c, a));
+    for (const index of triangle) {
+      for (let i = 0; i < 3; i++) arrows[index][i] += triangleArrow[i];
+    }
+  }
+  SHAPES.push({ style, points, triangles, arrows: arrows.map(makeLengthOne), stepsAlong, stepsAcross, shade, thin, mirror, flowerName });
+}
+
+// We make each flower facing us at [0, 0, 0]. This tilts it, resizes it, and moves it to its spot in the bouquet.
+function placeInBouquet([x, y, z], { at, size, tilt: [up, right, roll], mirror }) {
+  if (mirror) x = -x;
+  [x, y] = turn(x, y, roll);
+  [y, z] = turn(y, z, up);
+  [x, z] = turn(x, z, right);
+  return [at[0] + x * size, at[1] + y * size, at[2] + z * size];
+}
+
+// We only measured the anthurium petal at a few heights, so here we fill in the heights in between.
+// We look at the measurements before and after too, so we get a smooth curve instead of straight lines.
+// (The formula is called Catmull-Rom if you want to look it up.)
+function outlineAt(along) {
+  const lastIndex = PETAL_OUTLINE.length - 1;
+  const position = along * lastIndex;
+  const startIndex = Math.min(Math.floor(position), lastIndex - 1);
+  const progress = position - startIndex;
+  const previous = PETAL_OUTLINE[Math.max(0, startIndex - 1)];
+  const start = PETAL_OUTLINE[startIndex];
+  const end = PETAL_OUTLINE[startIndex + 1];
+  const next = PETAL_OUTLINE[Math.min(lastIndex, startIndex + 2)];
+
+  return start.map((from, column) => {
+    const before = previous[column];
+    const to = end[column];
+    const after = next[column];
+    const linear = to - before;
+    const quadratic = 2 * before - 5 * from + 4 * to - after;
+    const cubic = 3 * (from - to) + after - before;
+    return from + 0.5 * progress * (linear + progress * (quadratic + progress * cubic));
+  });
+}
+
+const [TIP_Y, , TIP_X] = PETAL_OUTLINE.at(-1);
+const CREASE_LENGTH = Math.hypot(TIP_X, TIP_Y);
+
+function anthuriumPetalPoint(along, across) {
+  const [y, left, crease, right] = outlineAt(along);
+  const side = across * 2 - 1;          // -1 is the left edge, 0 is the crease, 1 is the right edge
+  const sideWidth = side < 0 ? crease - left : right - crease;
+  const x = crease + side * sideWidth;
+
+  // The petal points up and to the right, so we need to know how far along that slanted line we are,
+  // and how far off to the side of it
+  const alongCrease = (x * TIP_X + y * TIP_Y) / CREASE_LENGTH ** 2;
+  const awayFromCrease = (x * TIP_Y - y * TIP_X) / CREASE_LENGTH;
+
+  // Now we can bend it. The lean and the fold push it back, and the curl brings the tip forward.
+  const lean = -LEAN * alongCrease * alongCrease;
+  const pastCurlStart = Math.max(0, alongCrease - CURL_START);
+  const curl = CURL * pastCurlStart ** 2;
+  const softFold = Math.hypot(awayFromCrease, FOLD.softness) - FOLD.softness;
+  const fold = FOLD.slope * softFold + FOLD.curve * awayFromCrease * awayFromCrease;
+  const z = lean + curl - fold;
+  return [x, y, z];
+}
+
+// The spike is a tube. These arrows tell us which way it points and which way its sides are.
+const spikeDirection = makeLengthOne(subtract(SPIKE_TIP, SPIKE_BASE));
+const spikeSide = makeLengthOne(crossProduct(spikeDirection, [0, 0, 1]));
+const spikeUp = crossProduct(spikeSide, spikeDirection);
+
+function spikePoint(along, around) {
+  // We shrink the tube near both ends so they come out round
+  let endAmount = 0;
+  if (along < 0.08) endAmount = 1 - along / 0.08;
+  else if (along > 0.9) endAmount = (along - 0.9) / 0.1;
+  const radius = (SPIKE_RADIUS[0] + (SPIKE_RADIUS[1] - SPIKE_RADIUS[0]) * along) * Math.sqrt(1 - endAmount * endAmount);
+  const turnAngle = around * 2 * Math.PI;
+  return SPIKE_BASE.map((base, i) => base + (SPIKE_TIP[i] - base) * along
+    + radius * (Math.cos(turnAngle) * spikeSide[i] + Math.sin(turnAngle) * spikeUp[i]));
+}
+
+function addAnthurium(flower) {
+  const spikeRoll = flower.spikeRoll || 0;   // lets us lean the spike without moving the petal
+  makeShape('pink', 39, 12, (along, across) => placeInBouquet(anthuriumPetalPoint(along, across), flower), { thin: true });
+  makeShape('spike', 16, 10, (along, around) => {
+    let [x, y, z] = spikePoint(along, around);
+    [x, y] = turn(x, y, flower.mirror ? -spikeRoll : spikeRoll);
+    return placeInBouquet([x, y, z], flower);
+  });
+}
+
+// The dark curls are calla lilies. They are shaped like a funnel, with one side stretched up into a long curled tip.
+// A lot of these numbers are just trial and error until it looked like the photo.
+function callaPoint(along, around) {
+  const side = around * 2 - 1;
+  const turnAngle = Math.PI * Math.sign(side) * Math.abs(side) ** 1.5;   // puts more points near the tip, since it bends the most
+  const nearTip = (1 + Math.cos(turnAngle)) / 2;                         // 1 at the tip, 0 on the opposite side
+  const radius = 0.06 + 0.12 * along + 0.14 * along ** 5
+    + 0.32 * nearTip ** 12 * along ** 8 + 0.1 * (1 - nearTip) * along ** 8;
+  const height = along * (0.62 + 0.38 * Math.sqrt(nearTip)) - 0.12 * nearTip ** 30 * along ** 10
+    - 0.07 * (1 - nearTip) * along ** 12;
+  return [radius * Math.cos(turnAngle), height, radius * Math.sin(turnAngle)];
+}
+
+function addCalla(flower) {
+  // We make it brighter near the rim and darker down inside
+  const shade = (along, front) => {
+    const rim = along ** 3;
+    return front ? 0.4 + 0.8 * rim : 0.72 + 0.23 * rim;
+  };
+  makeShape('calla', 16, 36, (along, around) => placeInBouquet(callaPoint(along, around), flower),
+    { shade, mirror: flower.mirror, flowerName: flower.name });
+}
+
+// One petal (or leaf). It starts at [0, 0, 0] and grows straight up.
+function petalPoint(along, across, { length, width, round, cup, curl, sweep = 0 }) {
+  const side = across * 2 - 1;
+  const halfWidth = width / 2 * Math.max(0, Math.sin(Math.PI * along ** 0.85)) ** round;
+  const x = side * halfWidth + sweep * length * along * along;
+  return [x, length * along, cup * Math.abs(side) * halfWidth + curl * length * along * along];
+}
+
+// Any flower that is made of rings of petals
+function addPetalFlower(flower) {
+  PETALS[flower.shape].forEach((ring, ringIndex) => {
+    for (let i = 0; i < ring.count; i++) {
+      // We shift every other ring over by half a petal, so the petals fill in the gaps
+      const aroundCenter = (i + ringIndex / 2) * 360 / ring.count;
+      const petalSize = ring.sizes?.[i] ?? 1;
+      const petal = {
+        ...ring,
+        length: ring.length * petalSize,
+        width: ring.width * Math.sqrt(petalSize),
+        sweep: (ring.sweep || 0) * (i % 2 === 0 ? 1 : -1),
+      };
+      const shade = (along, front, across) => 0.68 + 0.38 * along - (ring.darkEdges || 0) * (across * 2 - 1) ** 2;
+      makeShape(flower.style, 8, 4, (along, across) => {
+        let [x, y, z] = petalPoint(along, across, petal);
+        [y, z] = turn(y, z, -ring.lift);
+        [x, y] = turn(x, y + ring.start, aroundCenter);
+        return placeInBouquet([x, y, z + ring.depth], flower);
+      }, { shade, thin: true, flowerName: flower.name });
+    }
+  });
+  if (FLOWER_CENTERS[flower.shape]) {
+    const [style, centerSize] = FLOWER_CENTERS[flower.shape];
+    const at = placeInBouquet([0, 0, flower.shape === 'dahlia' ? 0.4 : 0.2], flower);
+    addBall({ ...flower, style, at, size: centerSize * flower.size }, 0, flower.name);
+  }
+}
+
+function addBall(flower, bumps, flowerName = null) {
+  makeShape(flower.style, 12, 18, (along, around) => {
+    const down = along * Math.PI;
+    const turnAngle = around * 2 * Math.PI;
+    const radius = 1 + bumps * Math.sin(6 * turnAngle) * Math.sin(5 * down);
+    return placeInBouquet([radius * Math.sin(down) * Math.cos(turnAngle), radius * Math.cos(down), radius * Math.sin(down) * Math.sin(turnAngle)], flower);
+  }, { flowerName });
+}
+
+function addLeaf({ from, to, width, twist }) {
+  const line = subtract(to, from);
+  const length = Math.hypot(...line);
+  const up = makeLengthOne(line);
+  const leafSide = makeLengthOne(crossProduct(up, [0, 0, 1]));
+  const leafFront = crossProduct(leafSide, up);
+  makeShape('leaf', 12, 6, (along, across) => {
+    let [x, y, z] = petalPoint(along, across, { length, width, round: 0.9, cup: 0.35, curl: 0 });
+    z += 0.12 * length * Math.sin(Math.PI * along);   // bends the leaf a little so it isn't flat
+    [x, z] = turn(x, z, twist);
+    return from.map((start, i) => start + x * leafSide[i] + y * up[i] + z * leafFront[i]);
+  }, { thin: true });
+}
+
+// Stems are just lines. We save a list of points for each one and draw them later.
+const STEMS = [];
+function addStem(flower, order) {
+  const [x, y, flowerDepth] = flower.at;
+  // For the big flowers, we start the stem further back so it doesn't poke through the petals
+  const isBigFlower = ['orchid', 'peony', 'dahlia'].includes(flower.shape);
+  const z = flowerDepth - (isBigFlower ? 0.85 * flower.size : 0);
+
+  // We give each stem its own spot around the bundle so they don't all pile up
+  const direction = Math.atan2(z, x) + order * 0.7;
+  const tiePoint = [TIE_RADIUS * Math.cos(direction), 0, TIE_RADIUS * Math.sin(direction)];
+
+  let path = [];
+  if (flower.stem === 'crooked') path = [...CROOKED_STEM];
+  else if (Array.isArray(flower.stem)) path = [flower.at, ...flower.stem];
+  else {
+    // If we didn't give it a path, we make one that goes up first and then bends out to the flower
+    for (let i = 0; i < 16; i++) {
+      const progress = 1 - i / 16;
+      const outward = progress ** 2.2;
+      const height = y * (0.5 * progress + 0.5 * Math.sin(progress * Math.PI / 2));
+      path.push([tiePoint[0] + (x - tiePoint[0]) * outward, height, tiePoint[2] + (z - tiePoint[2]) * outward]);
+    }
+  }
+
+  // Below the tie, the stems twist past each other and spread out
+  const tail = [TAIL_RADIUS * Math.cos(direction + 1.8), -TAIL_LENGTH + 14 * (order % 4), TAIL_RADIUS * Math.sin(direction + 1.8)];
+  STEMS.push({ color: STEM_COLORS[order % STEM_COLORS.length], points: [...path, tiePoint, tail] });
+}
+
+// Now we can put the whole bouquet together. We only have to do this once.
+// Anything that isn't in this list is a flower made of petals.
+const BUILDERS = {
+  anthurium: addAnthurium,
+  calla: addCalla,
+  ball: flower => addBall(flower, 0),
+  pompom: flower => addBall(flower, 0.16),
+};
+FLOWERS.forEach((flower, order) => {
+  const build = BUILDERS[flower.shape] || addPetalFlower;
+  build(flower);
+  if (flower.stem !== false) addStem(flower, order);
+});
+LEAVES.forEach(addLeaf);
+
+// Follows a line and calls visit() for every spot in the grid that it goes through.
+// If the line is steep we go row by row, otherwise we go column by column. That way we don't leave any gaps.
+function followLine(points, visit) {
+  for (let i = 1; i < points.length; i++) {
+    const from = points[i - 1];
+    const to = points[i];
+    const isSteep = Math.abs(to[1] - from[1]) >= Math.abs(to[0] - from[0]);
+    const axis = isSteep ? 1 : 0;
+    const low = Math.min(from[axis], to[axis]);
+    const high = Math.max(from[axis], to[axis]);
+    for (let center = Math.ceil(low - 0.5) + 0.5; center < high; center++) {
+      const progress = (center - from[axis]) / (to[axis] - from[axis]);
+      const [col, row, z] = from.map((start, k) => start + (to[k] - start) * progress);
+      visit(Math.floor(col), Math.floor(row), z, i);
+    }
+  }
+}
+
+// This is the main part. We give it an angle, and it gives us back the character and color for every spot in the grid.
+// Empty spots are null.
+function renderGrid(degrees, { cols, rows } = DESKTOP_GRID) {
+  const cellHeight = VIEW_HEIGHT / rows;
+  const cellWidth = cellHeight * 0.6;   // text characters are taller than they are wide
+  const radians = (degrees % 360) * TO_RADIANS;
+  const cos = Math.cos(radians);
+  const sin = Math.sin(radians);
+  const turnPoint = ([x, y, z]) => [x * cos + z * sin, y, z * cos - x * sin];
+  const toScreen = point => {
+    const [x, y, z] = turnPoint(point);
+    return [x / cellWidth + cols / 2, (VIEW_TOP - y) / cellHeight, z];
+  };
+
+  // For each spot, we keep track of the closest thing we have found so far
+  const closestDepth = new Float64Array(cols * rows).fill(-Infinity);
+  const cells = new Array(cols * rows).fill(null);
+
+  // If this is closer than what is already in the spot, we take the spot and return its index.
+  // If something else is in front (or we are off the grid), we return -1.
+  function takeSpot(col, row, z) {
+    if (col < 0 || col >= cols || row < 0 || row >= rows) return -1;
+    const index = row * cols + col;
+    if (z <= closestDepth[index]) return -1;   // a bigger z is closer to us
+    closestDepth[index] = z;
+    return index;
+  }
+
+  function fillSpot(col, row, z, arrow, facing, shade, shape) {
+    const index = takeSpot(col, row, z);
+    if (index < 0) return;
+    // The more the surface points at the light, the brighter it gets
+    const [x, y, z2] = makeLengthOne(arrow);
+    const lightAmount = x * LIGHT[0] + y * LIGHT[1] + z2 * LIGHT[2];
+    cells[index] = { shape, style: shape.style, brightness: Math.max(0, facing * lightAmount) * shade };
+  }
+
+  for (const shape of SHAPES) {
+    const { points, triangles, arrows, stepsAlong, stepsAcross, shade, thin, mirror } = shape;
+    const screenPoints = points.map(toScreen);
+    const turnedArrows = arrows.map(turnPoint);
+
+    triangles.forEach(([a, b, c], triangleIndex) => {
+      const [aCol, aRow, aDepth] = screenPoints[a];
+      const [bCol, bRow, bDepth] = screenPoints[b];
+      const [cCol, cRow, cDepth] = screenPoints[c];
+
+      // We only need to check the spots right around this triangle, not the whole grid
+      const firstCol = Math.ceil(Math.min(aCol, bCol, cCol) - 0.5);
+      const lastCol = Math.floor(Math.max(aCol, bCol, cCol) - 0.5);
+      const firstRow = Math.ceil(Math.min(aRow, bRow, cRow) - 0.5);
+      const lastRow = Math.floor(Math.max(aRow, bRow, cRow) - 0.5);
+      if (firstCol > lastCol || firstRow > lastRow) return;
+
+      const abCol = bCol - aCol;
+      const abRow = bRow - aRow;
+      const acCol = cCol - aCol;
+      const acRow = cRow - aRow;
+      const area = abCol * acRow - abRow * acCol;
+      if (Math.abs(area) < 1e-9) return;       // too thin to see
+
+      // If the area comes out positive, we are looking at the back of the triangle
+      const facing = area > 0 ? -1 : 1;
+      const front = (facing > 0) !== mirror;
+      const square = Math.floor(triangleIndex / 2);
+      const along = Math.floor(square / stepsAcross) / (stepsAlong - 1);
+      const across = (square % stepsAcross + 0.5) / stepsAcross;
+      const triangleShade = shade(along, front, across);
+
+      for (let row = firstRow; row <= lastRow; row++) {
+        for (let col = firstCol; col <= lastCol; col++) {
+          // We check how close this spot is to each corner of the triangle.
+          // The three shares add up to 1, and if any of them is negative then the spot is outside the triangle.
+          const fromACol = col + 0.5 - aCol;
+          const fromARow = row + 0.5 - aRow;
+          const shareB = (fromACol * acRow - fromARow * acCol) / area;
+          const shareC = (abCol * fromARow - abRow * fromACol) / area;
+          const shareA = 1 - shareB - shareC;
+          if (shareA < -1e-9 || shareB < -1e-9 || shareC < -1e-9) continue;
+
+          // Then we use those shares to mix the depth and direction of the three corners
+          const z = shareA * aDepth + shareB * bDepth + shareC * cDepth;
+          const arrow = [0, 1, 2].map(i => shareA * turnedArrows[a][i]
+            + shareB * turnedArrows[b][i] + shareC * turnedArrows[c][i]);
+          fillSpot(col, row, z, arrow, facing, triangleShade, shape);
+        }
+      }
+    });
+
+    // When we look at a petal from the side it is so thin that it can disappear.
+    // So we also draw a line down the middle of it to make sure something shows up.
+    if (thin) {
+      const middleIndex = i => i * (stepsAcross + 1) + stepsAcross / 2;
+      const middleLine = Array.from({ length: stepsAlong + 1 }, (_, i) => screenPoints[middleIndex(i)]);
+      followLine(middleLine, (col, row, z, i) => {
+        const arrow = turnedArrows[middleIndex(i)];
+        fillSpot(col, row, z - 4, arrow, arrow[2] < 0 ? -1 : 1, 0.9, shape);
+      });
+    }
+  }
+
+  for (const { color, points } of STEMS) {
+    const line = points.map(toScreen);
+    followLine(line, (col, row, z, i) => {
+      const index = takeSpot(col, row, z);
+      if (index < 0) return;
+      // We pick | / \ or - depending on which way the stem is leaning
+      const slant = (line[i][0] - line[i - 1][0]) / (line[i - 1][1] - line[i][1]);
+      let ch = slant > 0 ? '/' : '\\';
+      if (Math.abs(slant) < 0.4) ch = '|';
+      else if (Math.abs(slant) > 3) ch = '-';
+      cells[index] = { ch, color, style: 'stem' };
+    });
+  }
+
+  // Now that we know what is in every spot, we can pick the characters and colors.
+  // We look at the 4 spots around each one, and if one of them is in front of us then we add a shadow.
+  cells.forEach((cell, index) => {
+    if (!cell || cell.style === 'stem') return;
+    const style = STYLES[cell.style];
+    const col = index % cols;
+    const neighbors = [col > 0 && index - 1, col < cols - 1 && index + 1, index - cols, index + cols];
+    let shadow = 0;
+    let atFlowerEdge = false;
+    for (const neighborIndex of neighbors) {
+      const neighbor = neighborIndex === false ? null : cells[neighborIndex];
+      if (!neighbor || neighbor.shape === cell.shape) continue;
+      const howMuchCloser = closestDepth[neighborIndex] - closestDepth[index];
+      const flowerName = cell.shape.flowerName;
+      const neighborName = neighbor.shape?.flowerName;
+      if (flowerName && neighborName && flowerName !== neighborName && howMuchCloser > 3) {
+        shadow = style.edgeShadow ?? FLOWER_EDGE_SHADOW;
+        atFlowerEdge = true;
+        break;
+      }
+      if (howMuchCloser > OVERLAP_DEPTH) shadow = OVERLAP_SHADOW;
+    }
+    const brightness = cell.brightness + (style.boost ?? 0) - shadow;
+    const level = BRIGHTNESS_STEPS.filter(step => brightness >= step).length;
+    cell.ch = style.chars[level];
+    if (atFlowerEdge && style.edgeChar) cell.ch = style.edgeChar;
+    cell.color = style.colors[level];
+  });
+  return cells;
+}
+
+const bouquet = document.getElementById('bouquet');
+const turnBar = document.getElementById('turn-bar');
+let grid = DESKTOP_GRID;
+let angle = 0;
+
+function drawBouquet() {
+  const { cols, rows } = grid;
+  const cellWidth = bouquet.width / cols;
+  const cellHeight = bouquet.height / rows;
+  const pen = bouquet.getContext('2d');
+  pen.clearRect(0, 0, bouquet.width, bouquet.height);
+  pen.font = `bold ${cellHeight * 0.91}px Consolas, Menlo, "DejaVu Sans Mono", monospace`;
+  pen.textAlign = 'center';
+  pen.textBaseline = 'middle';
+  renderGrid(angle, grid).forEach((cell, index) => {
+    if (!cell) return;
+    const col = index % cols;
+    const row = Math.floor(index / cols);
+    pen.fillStyle = cell.color;
+    pen.fillText(cell.ch, (col + 0.5) * cellWidth, (row + 0.5) * cellHeight);
+  });
+}
+
+// When the size changes we have to resize the canvas too, or else the text gets blurry
+new ResizeObserver(() => {
+  const width = bouquet.clientWidth;
+  grid = width < 480 ? PHONE_GRID : DESKTOP_GRID;
+  bouquet.width = Math.round(width * devicePixelRatio);
+  bouquet.height = Math.round(bouquet.clientHeight * devicePixelRatio);
+  drawBouquet();
+}).observe(bouquet);
+
+function setAngle(degrees) {
+  angle = degrees;
+  turnBar.value = Math.floor(degrees);
+  drawBouquet();
+}
+
+// The slow spin. spinStart is the time when it should start spinning, so Infinity means don't spin.
+const lessMotion = matchMedia('(prefers-reduced-motion: reduce)');
+let spinStart = Infinity;
+let lastTime = 0;
+
+function startSpinAfter(ms) {
+  spinStart = lessMotion.matches ? Infinity : performance.now() + ms;
+}
+
+requestAnimationFrame(function spin(now) {
+  // We cap this at a quarter second. Otherwise the bouquet would jump when she comes back from another tab.
+  const seconds = Math.min(Math.max(now - lastTime, 0) / 1000, 0.25);
+  lastTime = now;
+  // We take one second to get up to full speed so it doesn't start suddenly
+  const speed = Math.min((now - spinStart) / 1000, 1);
+  if (speed > 0) setAngle((angle + speed * seconds * 360 / SECONDS_PER_TURN) % 360);
+  requestAnimationFrame(spin);
+});
+
+// While she drags the bar we stop the spin. One second after she lets go, it keeps going from where she left it.
+let isDragging = false;
+function setDragging(dragging) {
+  isDragging = dragging;
+  turnBar.classList.toggle('dragging', dragging);
+}
+function stopDragging() {
+  if (!isDragging) return;
+  setDragging(false);
+  startSpinAfter(1000);
+}
+turnBar.addEventListener('pointerdown', () => {
+  setDragging(true);
+  spinStart = Infinity;
+});
+turnBar.addEventListener('input', () => {
+  setAngle(Number(turnBar.value));
+  if (!isDragging) startSpinAfter(1000);   // this is for when she uses the arrow keys
+});
+addEventListener('pointerup', stopDragging);
+addEventListener('pointercancel', stopDragging);
+
+// Snow
+const SNOW_SPEED = 1;                   // 2 would be twice as fast
+const SNOW_FONT = 'Consolas, Menlo, "DejaVu Sans Mono", monospace';
+
+// The small, dark, slow flakes look far away, and the big, bright, fast ones look close
+const SNOWFLAKES = [
+  { ch: '.', size: 16, speed: 22, color: '#777583' },
+  { ch: '+', size: 13, speed: 30, color: '#858391' },
+  { ch: '*', size: 18, speed: 40, color: '#aaa9b6' },
+  { ch: '*', size: 26, speed: 55, color: '#dcdce6' },
+];
+// Each flake gets 3 random numbers: where it is across, where it is down, and how it sways
+for (const layer of SNOWFLAKES) {
+  layer.spots = Array.from({ length: 40 }, () => [Math.random(), Math.random(), Math.random()]);
+}
+const snowflakes = document.getElementById('snowflakes');
+const snowbank = document.getElementById('snowbank');
+
+function fitToScreen(canvas) {
+  canvas.width = Math.round(canvas.clientWidth * devicePixelRatio);
+  canvas.height = Math.round(canvas.clientHeight * devicePixelRatio);
+  const pen = canvas.getContext('2d');
+  pen.scale(devicePixelRatio, devicePixelRatio);
+  pen.textAlign = 'center';
+  pen.textBaseline = 'middle';
+  return pen;
+}
+
+function drawSnowflakes(seconds) {
+  const pen = snowflakes.getContext('2d');
+  const width = snowflakes.clientWidth;
+  const height = snowflakes.clientHeight;
+  pen.clearRect(0, 0, width, height);
+  const flakesPerLayer = Math.min(40, Math.max(9, width * height / 50000));   // smaller screens get fewer
+  for (const { ch, size, speed, color, spots } of SNOWFLAKES) {
+    pen.font = `bold ${size}px ${SNOW_FONT}`;
+    pen.fillStyle = color;
+    spots.slice(0, flakesPerLayer).forEach(([x, y, sway]) => {
+      const sideways = 16 * Math.sin(seconds * (0.4 + sway * 0.6) + sway * 40);
+      // The % puts a flake back at the top once it falls off the bottom
+      const down = (y * (height + 40) + seconds * speed * SNOW_SPEED) % (height + 40) - 20;
+      pen.fillText(ch, x * width + sideways, down);
+    });
+  }
+}
+
+function drawSnowbank() {
+  const pen = fitToScreen(snowbank);
+  const width = snowbank.clientWidth;
+  const height = snowbank.clientHeight;
+  const cellWidth = 8;
+  const cellHeight = 13;
+  const colors = ['#ffffff', '#f1f3f9', '#d9deea', '#bcc4d6', '#a3acc2'];   // top row to bottom row
+  pen.font = `bold 14px ${SNOW_FONT}`;
+  for (let col = 0; col * cellWidth < width; col++) {
+    const x = col * cellWidth;
+    // We want the snow deeper at the sides, so we check how close we are to the middle (1 is the middle, 0 is the sides).
+    // The two sin() waves make it bumpy.
+    const nearMiddle = 1 - Math.abs(x / width * 2 - 1);
+    const depth = height * (0.78 - 0.3 * nearMiddle + 0.13 * Math.sin(x / 95 + 1) + 0.07 * Math.sin(x / 37));
+    const rows = Math.max(2, Math.round(depth / cellHeight));
+    pen.fillStyle = '#34333f';
+    pen.fillRect(x, height - (rows - 0.5) * cellHeight, cellWidth + 1, height);
+    for (let row = 0; row < rows; row++) {
+      // This looks random, but it gives us the same number every time, so the snow doesn't change when we redraw it
+      const random = Math.abs(Math.sin(col * 12.9898 + row * 78.233) * 43758.5453) % 1;
+      const ch = row === 0 ? '.:*'[Math.floor(random * 3)] : '*o#%'[Math.floor(random * 4)];
+      pen.fillStyle = colors[Math.min(row, 4)];
+      pen.fillText(ch, x + cellWidth / 2, height - (rows - row - 0.5) * cellHeight);
+    }
+  }
+}
+
+function resizeSnow() {
+  fitToScreen(snowflakes);
+  drawSnowbank();
+  drawSnowflakes(performance.now() / 1000);
+}
+addEventListener('resize', resizeSnow);
+resizeSnow();
+
+requestAnimationFrame(function fall(now) {
+  if (!lessMotion.matches) drawSnowflakes(now / 1000);
+  requestAnimationFrame(fall);
+});
+
+// Opening the present
+function middleOf(id) {
+  const spot = document.getElementById(id).getBoundingClientRect();
+  return spot.top + spot.height / 2;
+}
+document.getElementById('present').addEventListener('click', () => {
+  // We need to know how far down the box is, so the flowers can start inside of it
+  bouquet.style.setProperty('--box-distance', middleOf('box') - middleOf('bouquet') + 'px');
+  document.body.classList.remove('unopened');
+  startSpinAfter(3700);   // we wait for the flowers to finish growing first
+}, { once: true });
+
+// A quick test we can run after changing the flowers. Add #check to the end of the URL and look in the console.
+if (location.hash === '#check') {
+  let failures = 0;
+  const check = (passed, message) => {
+    if (passed) return;
+    failures++;
+    console.error(message);
+  };
+  const textAt = degrees => renderGrid(degrees).map(cell => cell ? cell.ch + cell.color : ' ').join('');
+  const stylesAt = degrees => new Set(renderGrid(degrees).map(cell => cell && cell.style));
+
+  check(textAt(0) === textAt(360), 'A full turn should look the same as the start');
+  for (const style of [...Object.keys(STYLES), 'stem']) {
+    check(stylesAt(0).has(style), `We should see ${style} from the front`);
+  }
+  check(!stylesAt(180).has('spike'), 'We should not see the spikes from the back');
+
+  // We turn it all the way around to make sure nothing gets cut off at the edges
+  for (const { cols, rows } of [DESKTOP_GRID, PHONE_GRID]) {
+    for (let degrees = 0; degrees < 360; degrees++) {
+      const touchesEdge = renderGrid(degrees, { cols, rows }).some((cell, index) => {
+        const col = index % cols;
+        const row = Math.floor(index / cols);
+        return cell && (col === 0 || col === cols - 1 || row === 0 || row === rows - 1);
+      });
+      check(!touchesEdge, `The ${cols} x ${rows} grid gets cut off at ${degrees} degrees`);
+    }
+  }
+  console.log(`Check finished, ${failures} failed`);
+}
+</script>
+</body>
+</html>
